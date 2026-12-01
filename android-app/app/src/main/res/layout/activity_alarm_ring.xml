@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_canvas"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="28dp">
+
+    <TextView
+        android:id="@+id/tvRingTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.04"
+        android:text="09:00"
+        android:textColor="@color/text_digits"
+        android:textSize="62sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvRingTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:text="Haldi milk"
+        android:textColor="@color/text_primary"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvRingMessage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:lineSpacingExtra="3dp"
+        android:text="Drink haldi milk while studying (15 min)"
+        android:textColor="@color/text_secondary"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/tvRingDoneMeans"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:textColor="@color/text_muted"
+        android:textSize="13.5sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMarkDoneStop"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="42dp"
+        android:backgroundTint="@color/btn_solid_bg"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.04"
+        android:text="MARK DONE &amp; STOP"
+        android:textColor="@color/btn_solid_text"
+        android:textSize="15sp"
+        app:cornerRadius="28dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSnooze"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.04"
+        android:text="SNOOZE 10 MIN"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp"
+        app:cornerRadius="26dp"
+        app:strokeColor="@color/btn_outline_stroke" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnDismiss"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="10dp"
+        android:letterSpacing="0.06"
+        android:text="DISMISS"
+        android:textColor="@color/text_muted"
+        android:textSize="13.5sp" />
+</LinearLayout>

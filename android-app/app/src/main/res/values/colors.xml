@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Soft eye-friendly monochrome palette (no harsh glare) -->
+    <color name="bg_canvas">#0E0E10</color>
+    <color name="bg_card">#16161A</color>
+    <color name="bg_divider">#26262C</color>
+    <color name="text_primary">#E6E6EA</color>
+    <color name="text_digits">#DDDDE3</color>
+    <color name="text_secondary">#9A9AA3</color>
+    <color name="text_muted">#6E6E78</color>
+    <color name="btn_solid_bg">#E2E2E8</color>
+    <color name="btn_solid_text">#121215</color>
+    <color name="btn_outline_stroke">#3A3A44</color>
+</resources>
