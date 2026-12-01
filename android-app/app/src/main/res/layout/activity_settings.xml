@@ -64,6 +64,52 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
+            android:text="Quick Alarm Controls"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDisableAll"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="DISABLE ALL"
+                android:textColor="@color/text_primary"
+                app:cornerRadius="24dp"
+                app:strokeColor="@color/btn_outline_stroke" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEnableAll"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="ENABLE ALL"
+                android:textColor="@color/text_primary"
+                app:cornerRadius="24dp"
+                app:strokeColor="@color/btn_outline_stroke" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="22dp"
+            android:background="@color/bg_divider" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="Realme GT 6 Alarm Reliability"
             android:textColor="@color/text_primary"
             android:textSize="16sp"

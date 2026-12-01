@@ -1,14 +1,14 @@
 /**
  * Weekly Planner AI Alarm - Google Apps Script Backend
- * Reads Plan, Track, and Invest 500 tabs, uses Gemini AI to build today's
- * timed alarm schedule, auto-refreshes when you edit the sheet, and syncs
- * completed habits back to the Track tab.
+ * - Reads Plan, Track, and Invest 500 tabs
+ * - Retries & falls back across Gemini models if 503 high demand occurs
+ * - Enforces strictly non-overlapping alarm times (no duplicate timestamps)
  */
 
 const CACHE_KEY_DATA = 'AI_SCHEDULE_JSON';
 const CACHE_KEY_HASH = 'AI_SCHEDULE_HASH';
 const CACHE_KEY_DATE = 'AI_SCHEDULE_DATE';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
 function doGet(e) {
   try {
@@ -70,7 +70,21 @@ function getOrBuildTodaySchedule(forceRefresh) {
     return parsed;
   }
 
-  const aiResult = callGeminiScheduler(snapshot, todayStr, dayShort, currentTimeStr, tz);
+  let aiResult;
+  try {
+    aiResult = callGeminiScheduler(snapshot, todayStr, dayShort, currentTimeStr, tz);
+  } catch (err) {
+    // Graceful fallback to last cached schedule if Gemini is temporarily overloaded
+    if (cachedJson) {
+      const fallback = JSON.parse(cachedJson);
+      fallback.cached = true;
+      fallback.warning = 'Using cached schedule (AI busy): ' + err.message;
+      return fallback;
+    }
+    throw err;
+  }
+
+  const cleanedAlarms = enforceNonOverlappingAlarms(aiResult.alarms || []);
   const payload = {
     ok: true,
     date: todayStr,
@@ -79,7 +93,7 @@ function getOrBuildTodaySchedule(forceRefresh) {
     priorities: aiResult.priorities || snapshot.todayPriorities,
     investNote: snapshot.investNote,
     summary: aiResult.summary || '',
-    alarms: aiResult.alarms || [],
+    alarms: cleanedAlarms,
     cached: false
   };
 
@@ -87,6 +101,43 @@ function getOrBuildTodaySchedule(forceRefresh) {
   props.setProperty(CACHE_KEY_HASH, currentHash);
   props.setProperty(CACHE_KEY_DATA, JSON.stringify(payload));
   return payload;
+}
+
+/**
+ * Guarantees chronological order and zero colliding alarm times.
+ */
+function enforceNonOverlappingAlarms(alarms) {
+  const toMins = (t) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec((t || '').trim());
+    if (!m) return null;
+    const h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  };
+  const toHHMM = (mins) => {
+    const clamped = Math.max(0, Math.min(23 * 60 + 59, mins));
+    const h = Math.floor(clamped / 60);
+    const m = clamped % 60;
+    return ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2);
+  };
+
+  const valid = alarms
+    .map(a => ({ item: a, startMins: toMins(a.time24) }))
+    .filter(x => x.startMins !== null)
+    .sort((a, b) => a.startMins - b.startMins);
+
+  let lastStart = -10;
+  return valid.map(entry => {
+    let start = entry.startMins;
+    if (start <= lastStart) {
+      start = Math.min(23 * 60 + 55, lastStart + 5);
+    }
+    lastStart = start;
+    const copy = Object.assign({}, entry.item);
+    copy.time24 = toHHMM(start);
+    return copy;
+  });
 }
 
 function readPlannerSnapshot(ss, dayShort) {
@@ -176,17 +227,19 @@ function callGeminiScheduler(snapshot, todayStr, dayShort, currentTimeStr, tz) {
     'INVESTMENT GOAL NOTE:',
     snapshot.investNote || 'None',
     '',
-    'INSTRUCTIONS:',
-    '1. Build a complete, non-overlapping timed alarm list for TODAY (' + dayShort + ') covering all applicable habits, routine blocks (office, gym if scheduled today, priorities), and a brief daily investment reminder if applicable.',
-    '2. Strictly respect any fixed Start/End times in section 02 (Habit breakdown) and routine notes (e.g. Sleep 22:30-04:30, Haldi milk 09:00-09:15, DevOps class 11:00-12:00, Nap 14:00-14:20, Office 10:00-19:30 with 1h lunch, Gym Mon/Wed/Fri 21:00-22:00).',
-    '3. For habits that apply today (Daily, or matching ' + dayShort + ', and not "-" in Track) that do NOT have a fixed Start time, intelligently slot them into realistic free windows.',
-    '4. For each alarm, write a concise, practical reminder message (1 short sentence) referencing its "Done means" target.',
-    '5. Set "completed": true if Track status for that habit today is "TRUE", otherwise false.',
-    '6. Set "isFixed": true if the sheet explicitly specifies a fixed clock time, otherwise false (AI-slotted).',
-    '7. Sort alarms chronologically from 04:30 to 23:59.',
-    '8. Return ONLY valid JSON matching this exact schema:',
+    'STRICT SCHEDULING RULES:',
+    '1. Build a realistic, NON-OVERLAPPING timed alarm list for TODAY (' + dayShort + ').',
+    '2. NEVER put two alarms at the same time24! Every alarm must start AFTER the previous task finishes (at least 5 minutes apart).',
+    '3. Do NOT create a separate "Wake up" alarm if Sleep ends at 04:30 — instead make the first morning task start at 04:35 (e.g. 04:35 Oil pulling 20m -> 04:55 Meditation 5m -> 05:00 Bath and brush 30m -> 05:30 Study (deep work) 2h).',
+    '4. Strictly respect fixed Start/End times in section 02 and routine notes: Sleep 22:30 (night), Haldi milk 09:00-09:15, Office 10:00-19:30 (with 1h lunch), DevOps class 11:00-12:00 (Mon-Fri), Nap 14:00-14:20, Gym 21:00-22:00 (Mon/Wed/Fri only).',
+    '5. Skip any habit whose Track status today is "-" (not scheduled today).',
+    '6. Keep reminder messages to 1 crisp sentence referencing "Done means".',
+    '7. Set "completed": true if Track status for that habit today is "TRUE", otherwise false.',
+    '8. Set "isFixed": true only if the sheet explicitly specifies a fixed clock time, otherwise false.',
+    '9. Sort chronologically from 04:30 to 23:30 using 24-hour HH:mm format.',
+    '10. Return ONLY valid JSON matching this schema:',
     '{',
-    '  "summary": "1-sentence overview of today's plan",',
+    '  "summary": "1-sentence overview of the daily plan",',
     '  "priorities": ["Priority 1", "Priority 2", "Priority 3"],',
     '  "alarms": [',
     '    {',
@@ -204,41 +257,48 @@ function callGeminiScheduler(snapshot, todayStr, dayShort, currentTimeStr, tz) {
     '}'
   ].join('\n');
 
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(apiKey);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
-      temperature: 0.2
+      temperature: 0.15
     }
   };
 
-  const resp = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  const code = resp.getResponseCode();
-  const text = resp.getContentText();
-  if (code !== 200) {
-    throw new Error('Gemini API error (' + code + '): ' + text);
+  let lastError = 'Unknown error';
+  for (let m = 0; m < GEMINI_MODELS.length; m++) {
+    const model = GEMINI_MODELS[m];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
+      const resp = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      const code = resp.getResponseCode();
+      const text = resp.getContentText();
+      if (code === 200) {
+        const parsedResp = JSON.parse(text);
+        const candidateText = parsedResp.candidates &&
+          parsedResp.candidates[0] &&
+          parsedResp.candidates[0].content &&
+          parsedResp.candidates[0].content.parts &&
+          parsedResp.candidates[0].content.parts[0] &&
+          parsedResp.candidates[0].content.parts[0].text;
+        if (candidateText) {
+          return JSON.parse(candidateText);
+        }
+      }
+      lastError = model + ' (' + code + '): ' + text;
+      if (code === 503 || code === 429) {
+        Utilities.sleep(1500);
+      } else {
+        break;
+      }
+    }
   }
-
-  const parsedResp = JSON.parse(text);
-  const candidateText = parsedResp.candidates &&
-    parsedResp.candidates[0] &&
-    parsedResp.candidates[0].content &&
-    parsedResp.candidates[0].content.parts &&
-    parsedResp.candidates[0].content.parts[0] &&
-    parsedResp.candidates[0].content.parts[0].text;
-
-  if (!candidateText) {
-    throw new Error('Empty response from Gemini API.');
-  }
-
-  return JSON.parse(candidateText);
+  throw new Error('AI temporarily busy, please try again in a moment. ' + lastError);
 }
 
 function markHabitInTrackSheet(habitTitle, done) {

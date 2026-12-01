@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.planner.aialarm.alarm.AlarmScheduler
 import com.planner.aialarm.data.PrefsStore
 import com.planner.aialarm.databinding.ActivitySettingsBinding
 
@@ -30,6 +31,24 @@ class SettingsActivity : AppCompatActivity() {
             }
             store.webAppUrl = url
             Toast.makeText(this, "Saved! Syncing your schedule...", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+
+        b.btnDisableAll.setOnClickListener {
+            val sched = store.setAllAlarmsEnabled(false)
+            if (sched != null) {
+                AlarmScheduler.scheduleAllForToday(this, sched.alarms)
+            }
+            Toast.makeText(this, "All alarms disabled.", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+
+        b.btnEnableAll.setOnClickListener {
+            val sched = store.setAllAlarmsEnabled(true)
+            if (sched != null) {
+                AlarmScheduler.scheduleAllForToday(this, sched.alarms)
+            }
+            Toast.makeText(this, "All pending alarms enabled.", Toast.LENGTH_SHORT).show()
             finish()
         }
 

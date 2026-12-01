@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         checkPermissionsBanner()
+        store.loadSchedule()?.let { renderSchedule(it) }
         if (store.webAppUrl.isNotBlank()) {
             syncNow(forceRefresh = false)
         }

@@ -34,6 +34,20 @@ class PrefsStore(context: Context) {
         prefs.edit().putStringSet(key, current).apply()
     }
 
+    fun setAllAlarmsEnabled(enabled: Boolean): ScheduleResponse? {
+        val sched = loadSchedule() ?: return null
+        val key = "disabled_alarms_${sched.date}"
+        if (enabled) {
+            prefs.edit().remove(key).apply()
+        } else {
+            val allKeys = sched.alarms.map { it.key() }.toSet()
+            prefs.edit().putStringSet(key, allKeys).apply()
+        }
+        sched.alarms.forEach { it.enabled = enabled && !it.completed }
+        saveSchedule(sched)
+        return sched
+    }
+
     fun getDisabledKeys(date: String): Set<String> {
         return prefs.getStringSet("disabled_alarms_$date", emptySet()) ?: emptySet()
     }
